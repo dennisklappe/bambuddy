@@ -5057,6 +5057,8 @@ errors: {
       emptySheet: 'Det här bladet är tomt',
       truncatedRows: 'Visar de första {{shown}} av {{total}} raderna',
       truncatedCols: 'Visar de första {{shown}} av {{total}} kolumnerna',
+      showSource: 'Visa källtext',
+      showFormatted: 'Visa formaterad',
     },
     details: {
       clearsPlate: 'Tömmer plattan automatiskt',

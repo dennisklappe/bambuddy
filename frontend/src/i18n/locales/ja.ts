@@ -4995,6 +4995,8 @@ export default {
       emptySheet: 'このシートは空です',
       truncatedRows: '全{{total}}行のうち最初の{{shown}}行を表示しています',
       truncatedCols: '全{{total}}列のうち最初の{{shown}}列を表示しています',
+      showSource: 'ソースを表示',
+      showFormatted: '整形して表示',
     },
     details: {
       clearsPlate: 'プレートを自動でクリア',

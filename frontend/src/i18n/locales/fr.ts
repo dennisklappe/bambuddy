@@ -4983,6 +4983,8 @@ export default {
       emptySheet: 'Cette feuille est vide',
       truncatedRows: 'Affichage des {{shown}} premières lignes sur {{total}}',
       truncatedCols: 'Affichage des {{shown}} premières colonnes sur {{total}}',
+      showSource: 'Afficher la source',
+      showFormatted: 'Afficher la mise en forme',
     },
     details: {
       clearsPlate: 'Libère le plateau automatiquement',

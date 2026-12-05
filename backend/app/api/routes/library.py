@@ -970,13 +970,13 @@ def create_image_thumbnail(file_path: Path, thumbnails_dir: Path, max_size: int 
 IMAGE_EXTENSIONS = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp", ".tiff", ".tif"}
 
 # File types whose thumbnails are rendered client-side and uploaded back
-# (#2976). The server has no renderer for STEP (that would need OpenCascade)
-# or the spreadsheet types, so the browser posts its first preview render to
-# POST /files/{id}/preview-thumbnail instead. PDF is rendered server-side with
+# (#2976). The server has no renderer for STEP (that would need OpenCascade),
+# the spreadsheet types or Markdown, so the browser posts its first preview
+# render to POST /files/{id}/preview-thumbnail instead. PDF is rendered server-side with
 # PDFium when it lands and stays here for a PDF that renderer cannot read.
 # Kept to exactly these types so the endpoint can never overwrite a
 # server-generated STL/3MF/G-code/image thumbnail.
-CLIENT_THUMBNAIL_TYPES = {"step", "stp", "pdf", "csv", "xlsx", "ods"}
+CLIENT_THUMBNAIL_TYPES = {"step", "stp", "pdf", "csv", "xlsx", "ods", "md"}
 
 # Photos of the printed result (#3077): same allowlist and naming as the
 # archive photo routes. 10 MB is ample for a phone camera JPEG.
@@ -6304,7 +6304,7 @@ async def upload_preview_thumbnail(
 ):
     """Store a client-rendered preview thumbnail for a file (#2976).
 
-    STEP, PDF and spreadsheet previews are rendered in the browser; the FE
+    STEP, PDF, spreadsheet and Markdown previews are rendered in the browser; the FE
     posts its first render here so the grid gets a thumbnail without the
     server needing OpenCascade. A PDF normally has its PDFium thumbnail from
     upload already, so for PDFs this only fills the gap for a file PDFium

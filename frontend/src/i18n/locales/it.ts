@@ -4982,6 +4982,8 @@ export default {
       emptySheet: 'Questo foglio è vuoto',
       truncatedRows: 'Visualizzate le prime {{shown}} righe di {{total}}',
       truncatedCols: 'Visualizzate le prime {{shown}} colonne di {{total}}',
+      showSource: 'Mostra sorgente',
+      showFormatted: 'Mostra formattato',
     },
     details: {
       clearsPlate: 'Libera il piatto automaticamente',

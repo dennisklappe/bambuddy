@@ -4990,6 +4990,8 @@ export default {
       emptySheet: 'Bu sayfa boş',
       truncatedRows: '{{total}} satırdan ilk {{shown}} tanesi gösteriliyor',
       truncatedCols: '{{total}} sütundan ilk {{shown}} tanesi gösteriliyor',
+      showSource: 'Kaynağı göster',
+      showFormatted: 'Biçimlendirilmiş göster',
     },
     details: {
       clearsPlate: 'Plakayı otomatik boşaltır',

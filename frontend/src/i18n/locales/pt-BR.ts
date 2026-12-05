@@ -4982,6 +4982,8 @@ export default {
       emptySheet: 'Esta planilha está vazia',
       truncatedRows: 'Mostrando as primeiras {{shown}} de {{total}} linhas',
       truncatedCols: 'Mostrando as primeiras {{shown}} de {{total}} colunas',
+      showSource: 'Mostrar código-fonte',
+      showFormatted: 'Mostrar formatado',
     },
     details: {
       clearsPlate: 'Libera a placa automaticamente',

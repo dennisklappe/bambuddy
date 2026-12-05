@@ -4997,6 +4997,8 @@ export default {
       emptySheet: 'Esta hoja está vacía',
       truncatedRows: 'Mostrando las primeras {{shown}} de {{total}} filas',
       truncatedCols: 'Mostrando las primeras {{shown}} de {{total}} columnas',
+      showSource: 'Mostrar código fuente',
+      showFormatted: 'Mostrar con formato',
     },
     details: {
       clearsPlate: 'Despeja la cama automáticamente',

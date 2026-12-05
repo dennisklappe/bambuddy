@@ -5027,6 +5027,8 @@ export default {
       emptySheet: 'Ten arkusz jest pusty',
       truncatedRows: 'Wyświetlono pierwsze wiersze: {{shown}} z {{total}}',
       truncatedCols: 'Wyświetlono pierwsze kolumny: {{shown}} z {{total}}',
+      showSource: 'Pokaż źródło',
+      showFormatted: 'Pokaż sformatowany',
     },
     details: {
       clearsPlate: 'Automatycznie opróżnia płytę',

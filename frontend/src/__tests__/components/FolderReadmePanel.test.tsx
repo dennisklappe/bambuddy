@@ -51,6 +51,27 @@ describe('FolderReadmePanel', () => {
     expect(screen.getByText('A cute robot.')).toBeInTheDocument();
   });
 
+  it('loads an image next to the README from the same folder', async () => {
+    const createObjectURL = vi.fn(() => 'blob:plate');
+    vi.stubGlobal('URL', Object.assign(URL, { createObjectURL, revokeObjectURL: vi.fn() }));
+    server.use(
+      http.get('/api/v1/library/folders/:id/readme', () =>
+        HttpResponse.json({ filename: 'README.md', content: '![Plate layout](./plate.png)', truncated: false }),
+      ),
+      http.get('/api/v1/library/files', ({ request }) => {
+        expect(new URL(request.url).searchParams.get('folder_id')).toBe('42');
+        return HttpResponse.json([{ id: 5, filename: 'Plate.PNG' }]);
+      }),
+      http.get('/api/v1/library/files/5/download', () =>
+        new HttpResponse(new Uint8Array([137, 80, 78, 71]), { headers: { 'Content-Type': 'image/png' } }),
+      ),
+    );
+    render(<FolderReadmePanel folderId={42} />);
+    const img = await screen.findByRole('img', { name: 'Plate layout' });
+    expect(img).toHaveAttribute('src', 'blob:plate');
+    vi.unstubAllGlobals();
+  });
+
   it('shows a Truncated chip when the API flags the content as clipped', async () => {
     server.use(
       http.get('/api/v1/library/folders/:id/readme', () =>

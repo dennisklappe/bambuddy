@@ -4982,6 +4982,8 @@ export default {
       emptySheet: '此工作表为空',
       truncatedRows: '仅显示前 {{shown}} 行，共 {{total}} 行',
       truncatedCols: '仅显示前 {{shown}} 列，共 {{total}} 列',
+      showSource: '显示源代码',
+      showFormatted: '显示格式化内容',
     },
     details: {
       clearsPlate: '自动清空热床',

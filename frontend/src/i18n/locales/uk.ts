@@ -5022,6 +5022,8 @@ export default {
       emptySheet: 'Цей аркуш порожній',
       truncatedRows: 'Показано перші {{shown}} з {{total}} рядків',
       truncatedCols: 'Показано перші {{shown}} з {{total}} стовпців',
+      showSource: 'Показати вихідний текст',
+      showFormatted: 'Показати форматований',
     },
     details: {
       clearsPlate: 'Автоматично очищає пластину',

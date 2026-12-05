@@ -1,10 +1,12 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
+import type { Components } from 'react-markdown';
 import { FileText, PanelRightClose, PanelRightOpen } from 'lucide-react';
 
 import { api } from '../api/client';
 import { MarkdownContent } from './MarkdownContent';
+import { MarkdownFolderImage } from './MarkdownFolderImage';
 
 interface FolderReadmePanelProps {
   folderId: number;
@@ -42,6 +44,12 @@ export function FolderReadmePanel({ folderId }: FolderReadmePanelProps) {
     retry: false,
     staleTime: 30_000,
   });
+
+  // Images next to the README (`![plate](plate.png)`) load from this folder.
+  const components = useMemo<Components>(
+    () => ({ img: ({ src, alt }) => <MarkdownFolderImage src={typeof src === 'string' ? src : undefined} alt={alt} folderId={folderId} /> }),
+    [folderId],
+  );
 
   if (isLoading || error || !data) return null;
 
@@ -102,7 +110,7 @@ export function FolderReadmePanel({ folderId }: FolderReadmePanelProps) {
         </button>
       </div>
       <div className="px-4 py-3 border-t border-bambu-dark-tertiary flex-1 overflow-y-auto max-h-96 lg:max-h-none text-sm text-bambu-gray-light leading-relaxed space-y-2">
-        <MarkdownContent>{data.content}</MarkdownContent>
+        <MarkdownContent components={components}>{data.content}</MarkdownContent>
       </div>
     </div>
   );

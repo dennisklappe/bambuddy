@@ -4798,6 +4798,8 @@ export default {
       emptySheet: 'Этот лист пуст',
       truncatedRows: 'Показаны первые {{shown}} из {{total}} строк',
       truncatedCols: 'Показаны первые {{shown}} из {{total}} столбцов',
+      showSource: 'Показать исходный текст',
+      showFormatted: 'Показать форматированный',
     },
     details: {
       clearsPlate: 'Автоматически очищает пластину',

@@ -5025,6 +5025,8 @@ export default {
       emptySheet: 'Dit werkblad is leeg',
       truncatedRows: 'Eerste {{shown}} van {{total}} rijen worden getoond',
       truncatedCols: 'Eerste {{shown}} van {{total}} kolommen worden getoond',
+      showSource: 'Brontekst tonen',
+      showFormatted: 'Opgemaakt tonen',
     },
     details: {
       clearsPlate: 'Maakt de plaat automatisch vrij',

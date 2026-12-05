@@ -130,6 +130,25 @@ class TestPreviewThumbnailUpload:
 
     @pytest.mark.asyncio
     @pytest.mark.integration
+    async def test_upload_accepted_for_markdown(
+        self, async_client: AsyncClient, db_session, file_factory, isolated_storage
+    ):
+        # The Markdown preview posts a drawing of its first lines as the card
+        # thumbnail; there is no server-side renderer for it.
+        library_file = await file_factory(file_type="md", filename="README.md", file_path="library/files/README.md")
+
+        response = await async_client.post(
+            f"/api/v1/library/files/{library_file.id}/preview-thumbnail",
+            files={"thumbnail": ("preview.png", _png_bytes(), "image/png")},
+        )
+        assert response.status_code == 200
+        assert response.json() == {"updated": True}
+
+        await db_session.refresh(library_file)
+        assert library_file.thumbnail_path is not None
+
+    @pytest.mark.asyncio
+    @pytest.mark.integration
     async def test_upload_rejected_for_server_rendered_types(
         self, async_client: AsyncClient, file_factory, isolated_storage
     ):

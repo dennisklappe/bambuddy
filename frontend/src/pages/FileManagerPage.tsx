@@ -119,9 +119,16 @@ const SpreadsheetPreviewModal = lazy(() =>
 const ImagePreviewModal = lazy(() =>
   import('../components/ImagePreviewModal').then((m) => ({ default: m.ImagePreviewModal }))
 );
+const MarkdownPreviewModal = lazy(() =>
+  import('../components/MarkdownPreviewModal').then((m) => ({ default: m.MarkdownPreviewModal }))
+);
 
 function isSpreadsheetType(fileType: string): boolean {
   return fileType === 'csv' || fileType === 'xlsx' || fileType === 'ods';
+}
+
+function isMarkdownType(fileType: string): boolean {
+  return fileType === 'md';
 }
 
 function isStepType(fileType: string): boolean {
@@ -152,7 +159,7 @@ function isPreviewableImageType(fileType: string): boolean {
 // row and the columns view so the three never disagree about a type.
 function FileTypePlaceholderIcon({ fileType, className }: { fileType: string; className: string }) {
   const Icon =
-    fileType === 'pdf'
+    fileType === 'pdf' || isMarkdownType(fileType)
       ? FileText
       : isSpreadsheetType(fileType)
         ? FileSpreadsheet
@@ -183,6 +190,7 @@ function isPreviewableLibraryFile(file: LibraryFileListItem): boolean {
     type === 'stl' ||
     isStepType(type) ||
     type === 'pdf' ||
+    isMarkdownType(type) ||
     isSpreadsheetType(type) ||
     isPreviewableImageType(type)
   );
@@ -222,7 +230,7 @@ function previewMenuItem(
 }
 
 function documentPreviewIcon(fileType: string) {
-  if (fileType === 'pdf') return <FileText className="w-4 h-4" />;
+  if (fileType === 'pdf' || isMarkdownType(fileType)) return <FileText className="w-4 h-4" />;
   if (isSpreadsheetType(fileType)) return <FileSpreadsheet className="w-4 h-4" />;
   return <Image className="w-4 h-4" />;
 }
@@ -1830,6 +1838,7 @@ export function FileManagerPage() {
   const [sheetPreviewFile, setSheetPreviewFile] = useState<LibraryFileListItem | null>(null);
   const [detailsFile, setDetailsFile] = useState<LibraryFileListItem | null>(null);
   const [imagePreviewFile, setImagePreviewFile] = useState<LibraryFileListItem | null>(null);
+  const [markdownPreviewFile, setMarkdownPreviewFile] = useState<LibraryFileListItem | null>(null);
   const [viewMode, setViewMode] = useState<'grid' | 'list' | 'columns'>(() => {
     return (localStorage.getItem('library-view-mode') as 'grid' | 'list' | 'columns') || 'grid';
   });
@@ -2491,6 +2500,8 @@ export function FileManagerPage() {
       setViewerFile(file);
     } else if (file.file_type === 'pdf') {
       setPdfPreviewFile(file);
+    } else if (isMarkdownType(file.file_type)) {
+      setMarkdownPreviewFile(file);
     } else if (isSpreadsheetType(file.file_type)) {
       setSheetPreviewFile(file);
     } else if (isPreviewableImageType(file.file_type)) {
@@ -4633,7 +4644,7 @@ export function FileManagerPage() {
         />
       )}
 
-      {(pdfPreviewFile || sheetPreviewFile || imagePreviewFile) && (
+      {(pdfPreviewFile || sheetPreviewFile || imagePreviewFile || markdownPreviewFile) && (
         <Suspense fallback={null}>
           {pdfPreviewFile && (
             <PdfPreviewModal
@@ -4660,6 +4671,16 @@ export function FileManagerPage() {
               filename={imagePreviewFile.print_name || imagePreviewFile.filename}
               fileSize={imagePreviewFile.file_size}
               onClose={() => setImagePreviewFile(null)}
+            />
+          )}
+          {markdownPreviewFile && (
+            <MarkdownPreviewModal
+              libraryFileId={markdownPreviewFile.id}
+              folderId={markdownPreviewFile.folder_id}
+              filename={markdownPreviewFile.print_name || markdownPreviewFile.filename}
+              fileSize={markdownPreviewFile.file_size}
+              onClose={() => setMarkdownPreviewFile(null)}
+              onSnapshot={previewSnapshotHandler(markdownPreviewFile)}
             />
           )}
         </Suspense>

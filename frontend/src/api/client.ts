@@ -9011,8 +9011,8 @@ export const api = {
     window.URL.revokeObjectURL(url);
   },
   getLibraryFileThumbnailUrl: (id: number) => withMediaToken(`${API_BASE}/library/files/${id}/thumbnail`),
-  // Client-rendered preview thumbnail upload (#2976). STEP/PDF/spreadsheet
-  // previews render in the browser; the first render is posted back so the
+  // Client-rendered preview thumbnail upload (#2976). STEP/PDF/spreadsheet/
+  // Markdown previews render in the browser; the first render is posted back so the
   // grid gets a thumbnail without a server-side renderer for those formats.
   uploadLibraryPreviewThumbnail: async (fileId: number, thumbnail: Blob): Promise<{ updated: boolean }> => {
     const formData = new FormData();

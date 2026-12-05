@@ -4806,6 +4806,8 @@ export default {
       emptySheet: '이 시트는 비어 있습니다',
       truncatedRows: '전체 {{total}}개 행 중 처음 {{shown}}개 표시 중',
       truncatedCols: '전체 {{total}}개 열 중 처음 {{shown}}개 표시 중',
+      showSource: '원본 보기',
+      showFormatted: '서식 보기',
     },
     details: {
       clearsPlate: '플레이트를 자동으로 비움',

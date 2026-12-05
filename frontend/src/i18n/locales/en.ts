@@ -5027,6 +5027,8 @@ export default {
       emptySheet: 'This sheet is empty',
       truncatedRows: 'Showing the first {{shown}} of {{total}} rows',
       truncatedCols: 'Showing the first {{shown}} of {{total}} columns',
+      showSource: 'Show source',
+      showFormatted: 'Show formatted',
     },
     details: {
       clearsPlate: 'Clears the plate automatically',

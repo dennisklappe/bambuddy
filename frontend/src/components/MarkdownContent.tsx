@@ -1,16 +1,19 @@
-import ReactMarkdown from 'react-markdown';
+import ReactMarkdown, { type Components } from 'react-markdown';
 
 import remarkGfmNoAutolink from '../utils/remarkGfmNoAutolink';
 
 /**
- * Markdown written by a user, styled for the app: a folder README (#1268) and
- * the Connect slicer page's instructions (#3602).
+ * Markdown written by a user, styled for the app: a folder README (#1268),
+ * the Connect slicer page's instructions (#3602) and the File Manager's
+ * Markdown preview.
  *
  * Raw HTML is not rendered (react-markdown's default) and links open in a new
  * tab without the opener. GFM tables, task lists and strikethrough work; bare
- * URLs don't turn into links (see remarkGfmNoAutolink, #2971).
+ * URLs don't turn into links (see remarkGfmNoAutolink, #2971). `components`
+ * replaces individual elements on top of the defaults below, e.g. the
+ * preview's images resolved against the file's own folder.
  */
-export function MarkdownContent({ children }: { children: string }) {
+export function MarkdownContent({ children, components }: { children: string; components?: Components }) {
   return (
     <ReactMarkdown
       remarkPlugins={[remarkGfmNoAutolink]}
@@ -47,6 +50,7 @@ export function MarkdownContent({ children }: { children: string }) {
         th: ({ children }) => <th className="border border-bambu-dark-tertiary px-2 py-1 text-left font-semibold text-white">{children}</th>,
         td: ({ children }) => <td className="border border-bambu-dark-tertiary px-2 py-1">{children}</td>,
         hr: () => <hr className="border-bambu-dark-tertiary my-2" />,
+        ...components,
       }}
     >
       {children}

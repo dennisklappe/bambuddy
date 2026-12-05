@@ -34,6 +34,11 @@ vi.mock('../../components/SpreadsheetPreviewModal', () => ({
 vi.mock('../../components/ImagePreviewModal', () => ({
   ImagePreviewModal: ({ filename }: { filename: string }) => <div data-testid="image-preview-modal">{filename}</div>,
 }));
+vi.mock('../../components/MarkdownPreviewModal', () => ({
+  MarkdownPreviewModal: ({ filename }: { filename: string }) => (
+    <div data-testid="markdown-preview-modal">{filename}</div>
+  ),
+}));
 vi.mock('../../components/LibraryFileDetailsModal', () => ({
   LibraryFileDetailsModal: () => <div data-testid="details-modal" />,
 }));
@@ -65,8 +70,9 @@ const mockFiles = [
     tags: [{ id: 21, name: 'reference', color: '#00ae42' }],
     has_notes: true,
   }),
-  libraryFile({ id: 6, filename: 'notes.md', file_type: 'md' }),
+  libraryFile({ id: 6, filename: 'notes.txt', file_type: 'txt' }),
   libraryFile({ id: 7, filename: 'scan.tif', file_type: 'tif' }),
+  libraryFile({ id: 8, filename: 'README.md', file_type: 'md' }),
 ];
 
 function card(name: string): HTMLElement {
@@ -85,7 +91,7 @@ function row(name: string): HTMLElement {
  * that modal yet.
  */
 async function expectNoPreviewOpened() {
-  await expect(screen.findByTestId(/^(model-viewer|pdf-preview|sheet-preview|image-preview)-modal$/)).rejects.toThrow();
+  await expect(screen.findByTestId(/^(model-viewer|pdf-preview|sheet-preview|image-preview|markdown-preview)-modal$/)).rejects.toThrow();
 }
 
 describe('FileManagerPage preview opening', () => {
@@ -135,6 +141,16 @@ describe('FileManagerPage preview opening', () => {
       expect(await screen.findByTestId('model-viewer-modal')).toHaveTextContent('bracket.stl');
     });
 
+    it('opens the Markdown preview for a .md file', async () => {
+      const user = userEvent.setup();
+      render(<FileManagerPage />);
+      await screen.findByText('README.md');
+
+      await user.dblClick(card('README.md'));
+
+      expect(await screen.findByTestId('markdown-preview-modal')).toHaveTextContent('README.md');
+    });
+
     it('sends a sliced file to the gcode viewer route', async () => {
       const user = userEvent.setup();
       render(<FileManagerPage />);
@@ -148,9 +164,9 @@ describe('FileManagerPage preview opening', () => {
     it('does nothing for a file with no preview', async () => {
       const user = userEvent.setup();
       render(<FileManagerPage />);
-      await screen.findByText('notes.md');
+      await screen.findByText('notes.txt');
 
-      await user.dblClick(card('notes.md'));
+      await user.dblClick(card('notes.txt'));
 
       await expectNoPreviewOpened();
       expect(mockNavigate).not.toHaveBeenCalled();
@@ -287,7 +303,7 @@ describe('FileManagerPage preview opening', () => {
       const user = userEvent.setup();
       render(<FileManagerPage />);
 
-      await user.dblClick(await columnsRow('notes.md'));
+      await user.dblClick(await columnsRow('notes.txt'));
 
       await expectNoPreviewOpened();
       expect(mockNavigate).not.toHaveBeenCalled();
@@ -322,9 +338,9 @@ describe('FileManagerPage preview opening', () => {
     it('stays away for a file with no preview', async () => {
       const user = userEvent.setup();
       render(<FileManagerPage />);
-      await screen.findByText('notes.md');
+      await screen.findByText('notes.txt');
 
-      await user.click(card('notes.md'));
+      await user.click(card('notes.txt'));
 
       expect(await screen.findByText('1 selected')).toBeInTheDocument();
       expect(screen.queryByRole('button', { name: 'Preview' })).not.toBeInTheDocument();

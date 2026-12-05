@@ -4995,6 +4995,8 @@ export default {
       emptySheet: 'Dieses Tabellenblatt ist leer',
       truncatedRows: 'Die ersten {{shown}} von {{total}} Zeilen werden angezeigt',
       truncatedCols: 'Die ersten {{shown}} von {{total}} Spalten werden angezeigt',
+      showSource: 'Quelltext anzeigen',
+      showFormatted: 'Formatiert anzeigen',
     },
     details: {
       clearsPlate: 'Räumt die Platte automatisch',
