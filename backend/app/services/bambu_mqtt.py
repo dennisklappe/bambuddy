@@ -21,6 +21,7 @@ from datetime import datetime, timezone
 
 import paho.mqtt.client as mqtt
 
+from backend.app.services.bambu_tunnel import FUN_FILE_TUNNEL_BIT
 from backend.app.services.hms_actions import HMSAction, get_actions_for_error_code
 from backend.app.services.hms_errors import alert_level_from_print_error, describe_fault
 from backend.app.utils.ams_drying import ACTIVE_DRY_STATUSES, DRY_COUNTDOWN_STALL_SECONDS
@@ -1504,6 +1505,11 @@ class PrinterState:
     # Developer LAN mode: parsed from MQTT "fun" field bit 0x20000000
     # True = dev mode ON (no encryption), False = dev mode OFF (encryption required), None = unknown
     developer_mode: bool | None = None
+    # Port-6000 file tunnel (#2762): bit 31 of the same "fun" field. True on
+    # H2-series and P2S, which keep sent files on internal eMMC and take them
+    # over that tunnel; None when "fun" was never seen (A1/P1, whose port 6000
+    # is the camera). Read by the dispatcher to pick the upload path.
+    file_tunnel: bool | None = None
     # AMS Filament Backup: bit 18 of top-level print.cfg hex on new-protocol Bambu
     # printers (H/X/P/H2 families). True=ON, False=OFF, None=unknown (e.g. A1 family
     # which uses the old protocol path; field not yet found). Consumers must treat
@@ -2879,6 +2885,7 @@ class BambuMQTTClient:
                 fun_val = payload["fun"]
                 fun_int = fun_val if isinstance(fun_val, int) else int(fun_val, 16)
                 self.state.developer_mode = (fun_int & 0x20000000) == 0
+                self.state.file_tunnel = bool(fun_int & FUN_FILE_TUNNEL_BIT)
             except (ValueError, TypeError):
                 pass
 
@@ -6332,6 +6339,7 @@ class BambuMQTTClient:
                 fun_val = data["fun"]
                 fun_int = fun_val if isinstance(fun_val, int) else int(fun_val, 16)
                 self.state.developer_mode = (fun_int & 0x20000000) == 0
+                self.state.file_tunnel = bool(fun_int & FUN_FILE_TUNNEL_BIT)
             except (ValueError, TypeError):
                 pass
         elif self.state.developer_mode is None and not self._dev_mode_probed:
@@ -6921,6 +6929,7 @@ class BambuMQTTClient:
         nozzle_mapping: str | None = None,
         nozzle_slot_extruders: str | None = None,
         plate_uses_only_external: bool = False,
+        url: str | None = None,
     ):
         """Start a print job on the printer.
 
@@ -6938,6 +6947,9 @@ class BambuMQTTClient:
             vibration_cali: Vibration compensation calibration
             layer_inspect: First layer AI inspection
             use_ams: Use AMS for automatic filament changes
+            url: Where the printer finds the file. ``None`` means external
+                storage, ``ftp://<filename>`` (the FTPS upload); a file sent
+                over the port-6000 tunnel passes ``brtc://emmc/<filename>``.
             plate_uses_only_external: The caller determined from the plate's
                 own filament list that it prints only from the spool holder;
                 use_ams=False then stands even if the mapping names a real
@@ -7175,7 +7187,7 @@ class BambuMQTTClient:
                     "sequence_id": "20000",
                     "command": "project_file",
                     "param": f"Metadata/plate_{plate_id}.gcode",
-                    "url": f"ftp://{filename}",
+                    "url": url or f"ftp://{filename}",
                     "file": filename,
                     "md5": "",
                     "bed_type": "auto",
