@@ -72,6 +72,12 @@ from backend.app.services.bambu_ftp import (
     with_ftp_retry,
 )
 from backend.app.services.bambu_mqtt import _RACK_NOZZLE_IDS, HMS_MQTT_VERIFY_FAILED, resolve_rack_plan_mapping
+from backend.app.services.bambu_tunnel import (
+    TunnelError,
+    internal_storage_url,
+    should_upload_over_tunnel,
+    upload_to_internal_storage,
+)
 from backend.app.services.filament_deficit import FilamentDeficit, compute_deficit_for_queue_item
 from backend.app.services.finance_budget import (
     create_budget_reservation,
@@ -11990,8 +11996,15 @@ class PrintScheduler:
         # Get FTP retry settings
         ftp_retry_enabled, ftp_retry_count, ftp_retry_delay, ftp_timeout = await get_ftp_retry_settings()
 
+        # H2-series and P2S without a stick (#2762): FTPS serves external storage
+        # only and would answer 553, so the file goes to internal storage over
+        # the port-6000 tunnel and the print starts from brtc://emmc/<name>.
+        # Every other printer, and these with a stick in, keep FTPS unchanged.
+        use_tunnel = should_upload_over_tunnel(printer_manager.get_status(printer.id))
+        start_url = internal_storage_url(remote_filename) if use_tunnel else None
+
         logger.info(
-            f"Queue item {item.id}: FTP upload starting - printer={printer.name} ({printer.model}), "
+            f"Queue item {item.id}: {'tunnel' if use_tunnel else 'FTP'} upload starting - printer={printer.name} ({printer.model}), "
             f"ip={printer.ip_address}, file={remote_filename}, local_path={file_path}, "
             f"retry_enabled={ftp_retry_enabled}, retry_count={ftp_retry_count}, timeout={ftp_timeout}"
         )
@@ -12011,26 +12024,28 @@ class PrintScheduler:
         toast_uid = await self._queue_owner_id(db, item)
         await db.commit()
 
-        # Delete existing file if present (avoids 553 error on overwrite)
-        try:
-            logger.debug("Queue item %s: Deleting existing file %s if present...", item.id, remote_path)
-            delete_result = await delete_file_async(
-                printer.ip_address,
-                printer.access_code,
-                remote_path,
-                socket_timeout=ftp_timeout,
-                printer_model=printer.model,
-                # This delete and the upload below are one bounded, user-initiated
-                # unit -- at most nine connections -- so neither skips on the
-                # handshake cool-off the opportunistic sweeps rely on. In #2898's
-                # trace this delete took the TLS failure and armed the cool-off,
-                # and the upload's four attempts were then spent against it
-                # without a socket being opened.
-                respect_handshake_cooloff=False,
-            )
-            logger.debug("Queue item %s: Delete result: %s", item.id, delete_result)
-        except Exception as e:
-            logger.debug("Queue item %s: Delete failed (may not exist): %s", item.id, e)
+        # Delete existing file if present (avoids 553 error on overwrite). The
+        # tunnel overwrites by itself (its init answers "exists, continue").
+        if not use_tunnel:
+            try:
+                logger.debug("Queue item %s: Deleting existing file %s if present...", item.id, remote_path)
+                delete_result = await delete_file_async(
+                    printer.ip_address,
+                    printer.access_code,
+                    remote_path,
+                    socket_timeout=ftp_timeout,
+                    printer_model=printer.model,
+                    # This delete and the upload below are one bounded, user-initiated
+                    # unit -- at most nine connections -- so neither skips on the
+                    # handshake cool-off the opportunistic sweeps rely on. In #2898's
+                    # trace this delete took the TLS failure and armed the cool-off,
+                    # and the upload's four attempts were then spent against it
+                    # without a socket being opened.
+                    respect_handshake_cooloff=False,
+                )
+                logger.debug("Queue item %s: Delete result: %s", item.id, delete_result)
+            except Exception as e:
+                logger.debug("Queue item %s: Delete failed (may not exist): %s", item.id, e)
 
         # Dispatch toast — announce the upload start with the total byte
         # count so the frontend can render an honest progress bar.
@@ -12066,7 +12081,25 @@ class PrintScheduler:
             # The printer's MQTT goes quiet while it receives the file; the
             # stale check must not reconnect it under the print command (#3538).
             with printer_manager.uploading(item.printer_id):
-                if ftp_retry_enabled:
+                if use_tunnel:
+                    try:
+                        await upload_to_internal_storage(
+                            printer.ip_address,
+                            printer.access_code,
+                            file_path,
+                            remote_filename,
+                            progress_callback=progress_bridge,
+                        )
+                        uploaded = True
+                    except TunnelError as e:
+                        uploaded = False
+                        upload_error = (
+                            f"Could not send the file to the printer's internal storage over its file tunnel "
+                            f"(port 6000): {e}. Check the printer is on the network with LAN mode on, "
+                            f"or insert a USB stick to use FTPS instead."
+                        )
+                        logger.error("Queue item %s: tunnel upload failed: %s", item.id, e)
+                elif ftp_retry_enabled:
                     uploaded = await with_ftp_retry(
                         upload_file_async,
                         printer.ip_address,
@@ -12191,13 +12224,16 @@ class PrintScheduler:
                 item.printer_id,
             )
             try:
-                await delete_file_async(
-                    printer.ip_address,
-                    printer.access_code,
-                    remote_path,
-                    socket_timeout=ftp_timeout,
-                    printer_model=printer.model,
-                )
+                # Nothing to take back over the tunnel: the internal history
+                # ring evicts old entries by itself.
+                if not use_tunnel:
+                    await delete_file_async(
+                        printer.ip_address,
+                        printer.access_code,
+                        remote_path,
+                        socket_timeout=ftp_timeout,
+                        printer_model=printer.model,
+                    )
             except Exception as cleanup_err:
                 logger.debug(
                     "Queue item %s: best-effort cleanup of uploaded file failed: %s",
@@ -12605,6 +12641,7 @@ class PrintScheduler:
             nozzle_mapping=item.nozzle_mapping
             or (json.dumps(resolved_nozzle_mapping) if resolved_nozzle_mapping else None),
             nozzle_slot_extruders=nozzle_slot_extruders,
+            url=start_url,
         )
 
         if started:
