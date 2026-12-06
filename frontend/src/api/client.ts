@@ -1788,6 +1788,8 @@ export interface AppSettings {
   // Skip jobs whose filament is not loaded instead of holding them (#3587);
   // after queue_max_wait_hours (null = no limit) a skipped job gets priority.
   queue_loaded_filament_first: boolean;
+  // Lock every job to the colours it was queued with (forced overrides, checked on Start and dispatch).
+  queue_force_color_match: boolean;
   queue_max_wait_hours: number | null;
   // Read the AMS spools loaded during a print before a queued job starts (#3131).
   queue_reread_unidentified_spools: boolean;

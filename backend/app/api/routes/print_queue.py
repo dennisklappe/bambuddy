@@ -69,10 +69,10 @@ from backend.app.schemas.print_queue import (
     QueueVariantCreate,
     QueueVariantSummary,
 )
-from backend.app.services import plate_clear, slicer_ams_pick
+from backend.app.services import plate_clear, queue_colour_lock, slicer_ams_pick
 from backend.app.services.archive_cost_estimate import SpoolmanOnce
 from backend.app.services.filament_deficit import compute_deficit_for_queue_item
-from backend.app.services.filament_requirements import overrides_for_plate
+from backend.app.services.filament_requirements import extract_filament_requirements, overrides_for_plate
 from backend.app.services.finance_budget import (
     is_billing_enabled,
     release_budget_reservation,
@@ -1499,8 +1499,12 @@ def _variant_values(
     library_file: LibraryFile,
     model: str,
     position: int,
+    lock_colours: bool = False,
 ) -> dict:
     """Column values for one candidate, extracted from its own 3MF.
+
+    With ``lock_colours`` (setting queue_force_color_match) the candidate's
+    overrides are completed to one forced entry per filament it prints.
 
     Each candidate is a different slice, so its filament requirements and print
     time come from its own file rather than being inherited from the item.
@@ -1531,6 +1535,12 @@ def _variant_values(
                 if override_types:
                     existing = set(json.loads(required_types)) if required_types else set()
                     required_types = json.dumps(sorted(existing | set(override_types)))
+        if lock_colours:
+            locked = queue_colour_lock.lock_colours(
+                extract_filament_requirements(file_path, spec.plate_id),
+                queue_colour_lock.parse_overrides(filament_overrides_json),
+            )
+            filament_overrides_json = json.dumps(locked) if locked else filament_overrides_json
 
     # Whether this printer's slice clears its own plate (#3576): an explicit
     # per-candidate value wins, else the candidate file's flag. A push-off that
@@ -1750,6 +1760,19 @@ async def add_to_queue(
                 all_types = existing_types | set(override_types)
                 required_filament_types = json.dumps(sorted(all_types))
 
+    # Colours locked at queue time (queue_force_color_match): every filament
+    # the plate prints is stored as a forced override, the colour picked in
+    # the dialog or else the file's own, so Start and dispatch hold the job to
+    # it. Same rule as above: only a job with a printer or a model keeps them.
+    colour_lock = await queue_colour_lock.is_enabled(db)
+    if colour_lock and (target_model_norm or data.printer_id is not None) and file_path and file_path.exists():
+        requirements = await asyncio.to_thread(extract_filament_requirements, file_path, plate_id)
+        locked = queue_colour_lock.lock_colours(
+            requirements, queue_colour_lock.parse_overrides(filament_overrides_json)
+        )
+        if locked:
+            filament_overrides_json = json.dumps(locked)
+
     # Validate quantity
     quantity = max(1, data.quantity)
 
@@ -1872,7 +1895,8 @@ async def add_to_queue(
     # dispatch time; that check is a separate PR and, once merged, will also
     # catch a stale slot inherited through this fallback.
     wants_live_color_match = any(
-        isinstance(o, dict) and o.get("force_color_match") for o in (data.filament_overrides or [])
+        isinstance(o, dict) and o.get("force_color_match")
+        for o in (data.filament_overrides or []) + queue_colour_lock.parse_overrides(filament_overrides_json)
     )
     if ams_mapping_json is None and not wants_live_color_match:
         ams_mapping_json = saved_slicer_ams_mapping(archive, data.printer_id)
@@ -1989,7 +2013,7 @@ async def add_to_queue(
 
     if variant_specs:
         variant_values = [
-            _variant_values(spec, library_file, model, position)
+            _variant_values(spec, library_file, model, position, lock_colours=colour_lock)
             for position, (spec, library_file, model) in enumerate(variant_specs)
         ]
         if data.clears_plate is not None:
@@ -3135,6 +3159,24 @@ async def update_queue_item(
             )
         update_data["filament_overrides"] = json.dumps(overrides) if overrides else None
 
+    # Colours locked at queue time (queue_force_color_match): an edit of the
+    # filaments, the plate or the printer stores one forced entry per printed
+    # filament again, so an edit can not unlock a colour by leaving it out.
+    if (
+        {"filament_overrides", "plate_id", "printer_id", "target_model"} & update_data.keys()
+        and not item.variants
+        and await queue_colour_lock.is_enabled(db)
+    ):
+        source = await _resolve_source_path(db, item)
+        if source is not None and source.exists():
+            requirements = await asyncio.to_thread(
+                extract_filament_requirements, source, update_data.get("plate_id", item.plate_id)
+            )
+            current = update_data.get("filament_overrides", item.filament_overrides)
+            locked = queue_colour_lock.lock_colours(requirements, queue_colour_lock.parse_overrides(current))
+            if locked:
+                update_data["filament_overrides"] = json.dumps(locked)
+
     # Serialize H2C rack-swap nozzle pick (#1780) to JSON for TEXT column
     # storage; same Text-as-opaque-blob convention as ams_mapping above.
     if "nozzle_mapping" in update_data:
@@ -3752,6 +3794,27 @@ async def start_queue_item(
         exclude_queue_item_id=item.id,
     )
 
+    # Colours locked at queue time (queue_force_color_match): a printer
+    # without a spool of every forced type and colour is refused, and "Print
+    # anyway" does not pass it. 409 with code=color_mismatch and the reasons.
+    if await queue_colour_lock.is_enabled(db):
+        from backend.app.services.print_scheduler import scheduler as _colour_scheduler
+
+        try:
+            colour_problems = await _colour_scheduler.colour_lock_start_problems(db, item)
+        except Exception:
+            logger.exception("Queue item %s: colour check before start failed", item_id)
+            colour_problems = []
+        if colour_problems:
+            raise HTTPException(
+                status_code=409,
+                detail={
+                    "code": "color_mismatch",
+                    "message": queue_colour_lock.HOLD_PREFIX + "; ".join(colour_problems),
+                    "problems": colour_problems,
+                },
+            )
+
     # Live deficit check — re-evaluated against current spool state, so a
     # spool swap between scheduler flagging and the user clicking ▶ clears
     # the block automatically.
@@ -3800,6 +3863,9 @@ async def start_queue_item(
     # Print Anyway / no deficit: clear the flags and let the scheduler dispatch.
     item.manual_start = False
     item.filament_short = False
+    if (item.waiting_reason or "").startswith(queue_colour_lock.HOLD_PREFIX):
+        # The colour check above passed; dispatch checks again.
+        item.waiting_reason = None
     # Persist the user's "Print Anyway" decision so the scheduler does not
     # immediately re-flag this item on the next tick (#1698-followup). The
     # pre-fix behaviour bounced between "user said anyway" and

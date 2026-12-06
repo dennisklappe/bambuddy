@@ -1468,6 +1468,7 @@ export function SettingsPage() {
       (baseline.require_plate_clear ?? false) !== (localSettings.require_plate_clear ?? false) ||
       (baseline.queue_max_concurrent_uploads ?? 4) !== (localSettings.queue_max_concurrent_uploads ?? 4) ||
       (baseline.queue_loaded_filament_first ?? false) !== (localSettings.queue_loaded_filament_first ?? false) ||
+      (baseline.queue_force_color_match ?? false) !== (localSettings.queue_force_color_match ?? false) ||
       (baseline.queue_reread_unidentified_spools ?? false) !== (localSettings.queue_reread_unidentified_spools ?? false) ||
       (baseline.queue_max_wait_hours ?? null) !== (localSettings.queue_max_wait_hours ?? null) ||
       (baseline.model_dispatch_order ?? 'fewest_hours') !== (localSettings.model_dispatch_order ?? 'fewest_hours') ||
@@ -1619,6 +1620,7 @@ export function SettingsPage() {
         require_plate_clear: localSettings.require_plate_clear,
         queue_max_concurrent_uploads: localSettings.queue_max_concurrent_uploads,
         queue_loaded_filament_first: localSettings.queue_loaded_filament_first ?? false,
+        queue_force_color_match: localSettings.queue_force_color_match ?? false,
         queue_reread_unidentified_spools: localSettings.queue_reread_unidentified_spools ?? false,
         // null = no limit; never default to 48 here or clearing the field would not stick (#3587)
         queue_max_wait_hours: localSettings.queue_max_wait_hours ?? null,
@@ -6634,6 +6636,37 @@ export function SettingsPage() {
                 <p className="text-xs text-bambu-gray mt-1">
                   {t('settings.maxWaitHoursHelp', 'Once a job has been in the queue this long (counted from when it was queued or its scheduled start), it gets priority: the next printer it could use is kept free for it until its filament is loaded, and you get one notification. Leave empty for no limit; you are then notified once when a job starts waiting.')}
                 </p>
+              </div>
+            </CardContent>
+          </Card>
+          {/* Lock every job to the colours it was queued with (queue_force_color_match). */}
+          <Card id="card-force-color-match">
+            <CardHeader>
+              <h3 className="text-base font-semibold text-white flex items-center gap-2">
+                <Layers className="w-4 h-4 text-bambu-green" />
+                {t('settings.forceColorMatchTitle', 'Lock Queued Colours')}
+              </h3>
+            </CardHeader>
+            <CardContent>
+              <div className="flex items-center justify-between">
+                <div className="flex-1 mr-4">
+                  <p className="text-sm text-white">
+                    {t('settings.forceColorMatch', 'Hold every job to the colours it was queued with')}
+                  </p>
+                  <p className="text-xs text-bambu-gray mt-1">
+                    {t('settings.forceColorMatchDescription', "Each filament a job prints is stored with its colour (the one picked when queueing, else the file's) and forced. Start and dispatch refuse a printer whose spool has another type or colour, also after Print anyway; the queue row says why.")}
+                  </p>
+                </div>
+                <label className="relative inline-flex items-center cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={localSettings.queue_force_color_match ?? false}
+                    onChange={(e) => updateSetting('queue_force_color_match', e.target.checked)}
+                    className="sr-only peer"
+                    aria-label={t('settings.forceColorMatch', 'Hold every job to the colours it was queued with')}
+                  />
+                  <div className="w-11 h-6 bg-bambu-dark-tertiary peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-bambu-green"></div>
+                </label>
               </div>
             </CardContent>
           </Card>

@@ -596,6 +596,14 @@ class AppSettings(BaseModel):
             "so jobs behind it that fit can run first (#3587)"
         ),
     )
+    queue_force_color_match: bool = Field(
+        default=False,
+        description=(
+            "Lock every queue job to the colours it was queued with: each printed filament is stored as a "
+            "forced colour override, and Start and dispatch refuse a spool of another type or colour, "
+            "also after Print anyway"
+        ),
+    )
     queue_reread_unidentified_spools: bool = Field(
         default=False,
         description=(
@@ -1018,6 +1026,7 @@ class AppSettingsUpdate(BaseModel):
     require_plate_clear: bool | None = None
     queue_shortest_first: bool | None = None
     queue_loaded_filament_first: bool | None = None
+    queue_force_color_match: bool | None = None
     queue_reread_unidentified_spools: bool | None = None
     queue_max_wait_hours: int | None = Field(default=None, ge=QUEUE_MAX_WAIT_HOURS_MIN, le=QUEUE_MAX_WAIT_HOURS_MAX)
     filament_override_inventory: bool | None = None
