@@ -55,6 +55,7 @@ from backend.app.services import (
     kprofile_drift,
     plate_clear,
     print_dispatch_context,
+    queue_colour_lock,
     slicer_ams_pick,
     stock_forecast,
 )
@@ -4062,6 +4063,12 @@ class PrintScheduler:
                         scope_reason,
                     )
                     return
+                # Colours locked at queue time (queue_force_color_match): a
+                # forced slot must go to a spool of that type and colour, even
+                # after "Print anyway". Held for the user to start again.
+                if colour_reason := await self._colour_lock_violation(item_db, item):
+                    await self._hold_for_colour_lock(item_db, item, colour_reason)
+                    return
                 await self._start_print(item_db, item)
             finally:
                 # Undo an expected-print registration whose print command never
@@ -4101,6 +4108,67 @@ class PrintScheduler:
                 # upload. A row left pending (e.g. busy-printer deferral) becomes
                 # dispatchable again on the next tick.
                 await self._clear_dispatch_claim(item_db, item_id)
+
+    async def _colour_lock_forced(self, db: AsyncSession, item: PrintQueueItem) -> list[dict]:
+        """The forced overrides of ``item`` its plate prints, when colours are locked; else []."""
+        if not await queue_colour_lock.is_enabled(db):
+            return []
+        required = await self._get_filament_requirements(db, item)
+        printed = {r.get("slot_id") for r in required or [] if isinstance(r.get("slot_id"), int)}
+        return queue_colour_lock.forced_entries(item.filament_overrides, printed or None)
+
+    async def _colour_lock_violation(self, db: AsyncSession, item: PrintQueueItem) -> str | None:
+        """Why ``item`` must not go out as mapped under the colour lock, or None.
+
+        Judged on the mapping it is about to be sent with and the trays the
+        printer reports now. Strict where the other filament checks are
+        lenient: no status, nothing reported loaded or a slot without a tray
+        all hold the job, because the colour cannot be shown to be right.
+        """
+        try:
+            forced = await self._colour_lock_forced(db, item)
+        except Exception as e:
+            logger.warning("Queue item %s: colour lock check failed: %s", item.id, e)
+            return None
+        if not forced or not item.printer_id:
+            return None
+        status = printer_manager.get_status(item.printer_id)
+        loaded = self._build_loaded_filaments(status) if status is not None else []
+        mapping = None
+        if item.ams_mapping:
+            try:
+                mapping = json.loads(item.ams_mapping)
+            except (json.JSONDecodeError, TypeError):
+                mapping = None
+        problems = queue_colour_lock.dispatch_problems(forced, mapping, loaded)
+        return "; ".join(problems) or None
+
+    async def colour_lock_start_problems(self, db: AsyncSession, item: PrintQueueItem) -> list[str]:
+        """What Start refuses under the colour lock: forced filaments the item's printer has not loaded.
+
+        Only for an item on a printer whose status is known; a model job picks
+        a printer with the colours at dispatch, and dispatch checks again.
+        """
+        if not item.printer_id:
+            return []
+        forced = await self._colour_lock_forced(db, item)
+        if not forced:
+            return []
+        status = printer_manager.get_status(item.printer_id)
+        if status is None:
+            return []
+        return queue_colour_lock.start_problems(forced, self._build_loaded_filaments(status))
+
+    async def _hold_for_colour_lock(self, db: AsyncSession, item: PrintQueueItem, reason: str) -> None:
+        """Stage ``item`` with the colour lock's reason on its row; a model job goes back to the pool."""
+        printer_id = item.printer_id
+        logger.info("Queue item %s held by the colour lock on printer %s: %s", item.id, printer_id, reason)
+        item.manual_start = True
+        item.waiting_reason = f"{queue_colour_lock.HOLD_PREFIX}{reason}"
+        if item.target_model:
+            item.printer_id = None
+            drop_printer_resolved(item)
+        await db.commit()
 
     @staticmethod
     async def _release_model_assignment(db: AsyncSession, item: PrintQueueItem, printer_id: int) -> bool:

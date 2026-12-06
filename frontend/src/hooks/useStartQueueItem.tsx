@@ -44,6 +44,15 @@ export function useStartQueueItem(overlayZIndex?: string) {
         setMissing({ itemId: variables.id, missing: (error.detail?.missing ?? []) as string[] });
         return;
       }
+      // Colours locked at queue time: no "Print anyway", only the reason
+      // (which filament, what the printer has loaded instead).
+      if (error instanceof ApiError && error.status === 409 && error.code === 'color_mismatch') {
+        const why = typeof error.detail?.message === 'string' ? error.detail.message : error.message;
+        setShort(null);
+        setMissing(null);
+        showToast(`${t('queue.toast.startFailed')} (${why})`, 'error');
+        return;
+      }
       // The translated failure, plus the backend's own reason when it sent
       // a plain-string detail with a 4xx (not a structured or server error).
       const base = t('queue.toast.startFailed');
