@@ -137,13 +137,23 @@ async def test_on_keeps_the_colour_picked_in_the_dialog(async_client: AsyncClien
 
 @pytest.mark.asyncio
 @pytest.mark.integration
-async def test_on_keeps_the_colour_in_cross_model_variants(async_client: AsyncClient, db_session, tmp_path):
+async def test_on_keeps_the_colour_in_cross_model_variants(async_client: AsyncClient, db_session, tmp_path, a1mini):
     """The `cad queue` shape: variants, each with its own overrides, made forced."""
     from sqlalchemy import select
 
     from backend.app.models.library import LibraryFile
     from backend.app.models.print_queue import PrintQueueVariant
+    from backend.app.models.printer import Printer
 
+    db_session.add(
+        Printer(
+            name="Colour Lock P2S",
+            ip_address="192.168.1.212",
+            serial_number="COLOURLOCK02",
+            access_code="12345678",
+            model="P2S",
+        )
+    )
     files = []
     for model in ("P2S", "A1 mini"):
         path = tmp_path / f"plate-{model.replace(' ', '')}.gcode.3mf"
@@ -219,6 +229,7 @@ async def test_start_passes_with_the_queued_colour_loaded(async_client: AsyncCli
             "backend.app.services.print_scheduler.scheduler.missing_filament_for_start",
             AsyncMock(return_value=None),
         ),
+        patch("backend.app.api.routes.print_queue.compute_deficit_for_queue_item", AsyncMock(return_value=[])),
     ):
         response = await async_client.post(f"/api/v1/queue/{item['id']}/start")
     assert response.status_code == 200, response.text
