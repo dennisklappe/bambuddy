@@ -1719,8 +1719,6 @@ async def add_to_queue(
     # here is left to it too.
     filament_scope = await resolve_user_id_filament_scope(db, actor.id if actor else None)
     if not filament_scope.is_unrestricted:
-        from backend.app.services.filament_requirements import extract_filament_requirements
-
         kept_overrides = data.filament_overrides if target_model_norm or data.printer_id is not None else None
         sources = [(file_path, plate_id, kept_overrides)] if file_path is not None else []
         sources += [
