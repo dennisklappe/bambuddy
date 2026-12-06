@@ -139,23 +139,27 @@ async def test_on_keeps_the_colour_picked_in_the_dialog(async_client: AsyncClien
 @pytest.mark.integration
 async def test_on_keeps_the_colour_in_cross_model_variants(async_client: AsyncClient, db_session, tmp_path):
     """The `cad queue` shape: variants, each with its own overrides, made forced."""
-    from backend.app.models.library import LibraryFile
+    from sqlalchemy import select
 
-    path = tmp_path / "plate-a1mini.gcode.3mf"
-    with zipfile.ZipFile(path, "w") as zf:
-        zf.writestr("Metadata/slice_info.config", SLICE_INFO)
-        zf.writestr("Metadata/plate_1.gcode", "; plate 1")
-    lib = LibraryFile(
-        filename=path.name,
-        file_path=str(path),
-        file_type="3mf",
-        file_size=path.stat().st_size,
-        file_hash="colourlockvariant01",
-        sliced_for_model="A1 mini",
-    )
-    db_session.add(lib)
+    from backend.app.models.library import LibraryFile
+    from backend.app.models.print_queue import PrintQueueVariant
+
+    files = []
+    for model in ("P2S", "A1 mini"):
+        path = tmp_path / f"plate-{model.replace(' ', '')}.gcode.3mf"
+        with zipfile.ZipFile(path, "w") as zf:
+            zf.writestr("Metadata/slice_info.config", SLICE_INFO)
+            zf.writestr("Metadata/plate_1.gcode", "; plate 1")
+        lib = LibraryFile(
+            filename=path.name,
+            file_path=str(path),
+            file_type="gcode.3mf",
+            file_size=path.stat().st_size,
+            file_metadata={"sliced_for_model": model},
+        )
+        db_session.add(lib)
+        files.append(lib)
     await db_session.commit()
-    await db_session.refresh(lib)
 
     await _lock(async_client, True)
     response = await async_client.post(
@@ -163,23 +167,26 @@ async def test_on_keeps_the_colour_in_cross_model_variants(async_client: AsyncCl
         json={
             "manual_start": True,
             "variants": [
-                {"library_file_id": lib.id, "filament_overrides": [{"slot_id": 1, "type": "PETG", "color": "#FF0000"}]}
+                {"library_file_id": f.id, "filament_overrides": [{"slot_id": 1, "type": "PETG", "color": "#FF0000"}]}
+                for f in files
             ],
         },
     )
     assert response.status_code == 200, response.text
-    from sqlalchemy import select
-
-    from backend.app.models.print_queue import PrintQueueVariant
-
-    variant = (
-        await db_session.execute(
-            select(PrintQueueVariant).where(PrintQueueVariant.queue_item_id == response.json()["id"])
+    variants = (
+        (
+            await db_session.execute(
+                select(PrintQueueVariant).where(PrintQueueVariant.queue_item_id == response.json()["id"])
+            )
         )
-    ).scalar_one()
-    assert queue_colour_lock.parse_overrides(variant.filament_overrides) == [
-        {"slot_id": 1, "type": "PETG", "color": "#FF0000", "force_color_match": True}
-    ]
+        .scalars()
+        .all()
+    )
+    assert len(variants) == 2
+    for variant in variants:
+        assert queue_colour_lock.parse_overrides(variant.filament_overrides) == [
+            {"slot_id": 1, "type": "PETG", "color": "#FF0000", "force_color_match": True}
+        ]
 
 
 @pytest.mark.asyncio
