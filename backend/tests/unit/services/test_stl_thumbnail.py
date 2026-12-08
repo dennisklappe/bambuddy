@@ -505,3 +505,40 @@ class TestStlThumbnailConstants:
         assert warning_records == [], (
             f"Empty-mesh path still logs at WARNING: {[r.getMessage() for r in warning_records]}"
         )
+
+
+class TestStlThumbnailSizeCap:
+    """An STL above the size cap is never loaded: a 370 MB scan OOM killed the server."""
+
+    def test_oversized_stl_is_skipped_without_loading(self, tmp_path, monkeypatch):
+        from unittest.mock import patch
+
+        from backend.app.services import stl_thumbnail
+
+        stl = tmp_path / "big.stl"
+        stl.write_bytes(b"\0" * 4096)
+        monkeypatch.setenv("STL_THUMBNAIL_MAX_BYTES", "1024")
+        with patch.object(stl_thumbnail, "_import_renderer", side_effect=AssertionError("must not load")):
+            assert stl_thumbnail.generate_stl_thumbnail(stl, tmp_path) is None
+
+    def test_default_cap_and_overrides(self, monkeypatch):
+        from backend.app.services.stl_thumbnail import DEFAULT_MAX_STL_THUMBNAIL_BYTES, max_stl_thumbnail_bytes
+
+        monkeypatch.delenv("STL_THUMBNAIL_MAX_BYTES", raising=False)
+        assert max_stl_thumbnail_bytes() == DEFAULT_MAX_STL_THUMBNAIL_BYTES
+        monkeypatch.setenv("STL_THUMBNAIL_MAX_BYTES", "0")
+        assert max_stl_thumbnail_bytes() == 0
+        monkeypatch.setenv("STL_THUMBNAIL_MAX_BYTES", "junk")
+        assert max_stl_thumbnail_bytes() == DEFAULT_MAX_STL_THUMBNAIL_BYTES
+
+    def test_file_under_cap_still_reaches_the_renderer(self, tmp_path, monkeypatch):
+        from unittest.mock import patch
+
+        from backend.app.services import stl_thumbnail
+
+        stl = tmp_path / "small.stl"
+        stl.write_bytes(b"\0" * 512)
+        monkeypatch.setenv("STL_THUMBNAIL_MAX_BYTES", "1024")
+        with patch.object(stl_thumbnail, "_import_renderer", side_effect=RuntimeError("reached")) as imp:
+            assert stl_thumbnail.generate_stl_thumbnail(stl, tmp_path) is None
+        assert imp.called
