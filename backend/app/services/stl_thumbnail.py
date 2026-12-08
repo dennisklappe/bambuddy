@@ -88,6 +88,25 @@ MAX_VERTICES = 100000
 # bulk-uploaded ZIPs of small test STLs used to produce.
 MIN_USABLE_STL_BYTES = 200
 
+# Largest STL a thumbnail is rendered for. trimesh loads the whole mesh before
+# it can be simplified, so peak memory grows with the file: a 370 MB reference
+# scan (about 7.4M triangles) took the process past 1.5 GB and got it OOM
+# killed. Because the backfill never got to commit, every later library scan
+# picked the same file first and the server crash-looped. Above this size the
+# file keeps the browser-side fallback instead. Override with
+# STL_THUMBNAIL_MAX_BYTES (bytes, 0 disables the cap).
+DEFAULT_MAX_STL_THUMBNAIL_BYTES = 64 * 1024 * 1024
+
+
+def max_stl_thumbnail_bytes() -> int:
+    raw = os.environ.get("STL_THUMBNAIL_MAX_BYTES", "").strip()
+    if not raw:
+        return DEFAULT_MAX_STL_THUMBNAIL_BYTES
+    try:
+        return max(0, int(raw))
+    except ValueError:
+        return DEFAULT_MAX_STL_THUMBNAIL_BYTES
+
 
 def _repair_winding(mesh, trimesh, label: str) -> None:
     """Make every face wind the same way, and wind it OUTWARD, before shading.
@@ -343,6 +362,16 @@ def _generate_stl_thumbnail(
     # str-divided-by-str TypeError (see #1299).
     stl_path = Path(stl_path)
     thumbnails_dir = Path(thumbnails_dir)
+
+    cap = max_stl_thumbnail_bytes()
+    if cap:
+        try:
+            file_size = stl_path.stat().st_size
+        except OSError:
+            return None
+        if file_size > cap:
+            logger.info("Skipping STL thumbnail, file is %d bytes (cap %d): %s", file_size, cap, stl_path)
+            return None
 
     try:
         _import_renderer()
