@@ -23,7 +23,7 @@ import {
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { queueItemDisplayName } from '../utils/queueItemName';
-import { queueItemThumbnailUrl } from '../utils/queueItemThumbnail';
+import { batchThumbnailUrl, queueItemThumbnailUrl } from '../utils/queueItemThumbnail';
 import {
   Clock,
   Trash2,
@@ -1545,6 +1545,7 @@ function SortableBatchRow({
 
   const agg = aggregateForRows([batchRow]);
   const allChildIds = batchRow.items.map((i) => i.id);
+  const thumbnailUrl = batchThumbnailUrl(batchRow.items);
   const allSelected = allChildIds.length > 0 && allChildIds.every((id) => selectedItems.includes(id));
   // Status rollup: worst-of-children (failed > printing > pending).
   const childStatuses = new Set(batchRow.items.map((i) => i.status));
@@ -1633,8 +1634,10 @@ function SortableBatchRow({
             <ChevronDown className="w-4 h-4 text-bambu-gray" />
           )}
         </button>
-        <div className="w-10 h-10 sm:w-12 sm:h-12 flex-shrink-0 bg-bambu-dark rounded-lg flex items-center justify-center">
-          {collapsed ? (
+        <div className="w-10 h-10 sm:w-12 sm:h-12 flex-shrink-0 bg-bambu-dark rounded-lg overflow-hidden flex items-center justify-center">
+          {thumbnailUrl ? (
+            <img src={thumbnailUrl} alt="" className="w-full h-full object-cover" />
+          ) : collapsed ? (
             <Package className="w-5 h-5 text-cyan-700 dark:text-cyan-300" />
           ) : (
             <PackageOpen className="w-5 h-5 text-cyan-700 dark:text-cyan-300" />
@@ -1852,6 +1855,7 @@ function HistorySection({
           const failed = row.items.filter((i) => i.status === 'failed').length;
           const skipped = row.items.filter((i) => i.status === 'skipped').length;
           const cancelled = row.items.filter((i) => i.status === 'cancelled').length;
+          const thumbnailUrl = batchThumbnailUrl(row.items);
           const latest = row.items
             .map((i) => i.completed_at || i.created_at)
             .filter((v): v is string => !!v)
@@ -1872,7 +1876,9 @@ function HistorySection({
                 ) : (
                   <ChevronDown className="w-4 h-4 text-bambu-gray shrink-0" />
                 )}
-                {collapsed ? (
+                {thumbnailUrl ? (
+                  <img src={thumbnailUrl} alt="" className="w-8 h-8 rounded object-cover shrink-0" />
+                ) : collapsed ? (
                   <Package className="w-5 h-5 text-cyan-700 dark:text-cyan-300 shrink-0" />
                 ) : (
                   <PackageOpen className="w-5 h-5 text-cyan-700 dark:text-cyan-300 shrink-0" />
