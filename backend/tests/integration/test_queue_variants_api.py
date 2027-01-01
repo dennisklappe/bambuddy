@@ -364,3 +364,21 @@ class TestQueueWithVariants:
         items = (await async_client.get("/api/v1/queue/")).json()
         variants = next(i for i in items if i["id"] == item_id)["variants"]
         assert [v["plate_id"] for v in variants] == [3, None]
+
+    @pytest.mark.asyncio
+    @pytest.mark.integration
+    async def test_the_queue_carries_each_candidates_thumbnail(
+        self, async_client, sliced_file_factory, printer_factory
+    ):
+        """The item holds no file until dispatch, so the card's picture comes from a candidate."""
+        await printer_factory(model="H2S")
+        await printer_factory(model="H2C")
+        h2s = await sliced_file_factory("H2S", thumbnail_path="thumbs/h2s.png")
+        h2c = await sliced_file_factory("H2C")
+
+        item_id = (await _queue_variants(async_client, h2s.id, h2c.id)).json()["id"]
+
+        items = (await async_client.get("/api/v1/queue/")).json()
+        item = next(i for i in items if i["id"] == item_id)
+        assert item["library_file_thumbnail"] is None
+        assert [v["library_file_thumbnail"] for v in item["variants"]] == ["thumbs/h2s.png", None]

@@ -3171,6 +3171,8 @@ export interface PrintQueueItem {
     filament_overrides?: PrintQueueItem['filament_overrides'];
     // The plate this alternative prints (#3846)
     plate_id?: number | null;
+    /** The candidate's picture, for a job that holds no file of its own yet. */
+    library_file_thumbnail?: string | null;
   }>;
   // Either archive_id OR library_file_id must be set (archive created at print start)
   archive_id: number | null;
