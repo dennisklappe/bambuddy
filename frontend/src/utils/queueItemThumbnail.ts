@@ -35,3 +35,12 @@ export function queueItemThumbnailUrl(item: ThumbnailQueueItem): string | null {
   }
   return null;
 }
+
+/** The picture of a batch row: that of its first copy which has one. */
+export function batchThumbnailUrl(items: ThumbnailQueueItem[]): string | null {
+  for (const item of items) {
+    const url = queueItemThumbnailUrl(item);
+    if (url) return url;
+  }
+  return null;
+}

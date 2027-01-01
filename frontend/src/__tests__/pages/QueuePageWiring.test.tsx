@@ -293,6 +293,21 @@ describe('QueuePage wiring: row actions', () => {
 });
 
 describe('QueuePage wiring: batches', () => {
+  it('a collapsed batch shows the picture of the job its copies print', async () => {
+    const copy = {
+      archive_name: null,
+      batch_id: 5,
+      batch_name: 'Tray x2',
+      variants: [
+        { library_file_id: 40, filename: 't.gcode.3mf', target_model: 'P2S', position: 0, library_file_thumbnail: 't.png' },
+      ],
+    };
+    useQueue([{ ...pendingA, ...copy }, { ...pendingB, ...copy }] as unknown as (typeof pendingA)[]);
+    const { container } = render(<QueuePage />);
+    await screen.findByText('Tray x2');
+    expect(container.querySelector('img[src*="/library/files/40/thumbnail"]')).not.toBeNull();
+  });
+
   it('Group as batch sends createBatch with the typed name and exactly the selected ids', async () => {
     useQueue([pendingA, pendingB, pendingC]);
     const user = userEvent.setup();
