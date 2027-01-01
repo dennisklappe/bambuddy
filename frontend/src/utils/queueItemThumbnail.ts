@@ -11,6 +11,7 @@ interface ThumbnailQueueItem {
   library_file_id?: number | null;
   library_file_thumbnail?: string | null;
   plate_id?: number | null;
+  variants?: Array<{ library_file_id: number; library_file_thumbnail?: string | null; plate_id?: number | null }>;
 }
 
 export function queueItemThumbnailUrl(item: ThumbnailQueueItem): string | null {
@@ -23,6 +24,14 @@ export function queueItemThumbnailUrl(item: ThumbnailQueueItem): string | null {
     return item.plate_id != null
       ? api.getLibraryFilePlateThumbnail(item.library_file_id, item.plate_id)
       : api.getLibraryFileThumbnailUrl(item.library_file_id);
+  }
+  // A job with cross-model alternatives holds no file until it is dispatched;
+  // the alternatives are slices of the same thing, so the first picture will do.
+  const variant = item.variants?.find((v) => v.library_file_thumbnail);
+  if (variant) {
+    return variant.plate_id != null
+      ? api.getLibraryFilePlateThumbnail(variant.library_file_id, variant.plate_id)
+      : api.getLibraryFileThumbnailUrl(variant.library_file_id);
   }
   return null;
 }

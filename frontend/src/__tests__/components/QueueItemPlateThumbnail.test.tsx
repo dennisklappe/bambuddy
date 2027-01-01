@@ -89,4 +89,24 @@ describe('queued plate thumbnail', () => {
       expect(src).toContain('/archives/7/thumbnail');
     }
   });
+
+  const waiting = { ...fromLibrary, library_file_id: null, library_file_thumbnail: null, plate_id: null };
+  const candidate = (over: object) => ({ library_file_id: 21, filename: 'a.gcode.3mf', target_model: 'P2S', position: 0, ...over });
+
+  it('a job with alternatives shows the first one that has a picture', () => {
+    const variants = [
+      candidate({ library_file_thumbnail: null }),
+      candidate({ library_file_id: 22, position: 1, library_file_thumbnail: 'thumb.png' }),
+    ];
+    const srcs = timelineImages(item({ ...waiting, variants }));
+    expect(srcs.length).toBeGreaterThan(0);
+    for (const src of srcs) expect(src).toContain('/library/files/22/thumbnail');
+  });
+
+  it('an alternative of one plate shows that plate', () => {
+    const variants = [candidate({ plate_id: 3, library_file_thumbnail: 'thumb.png' })];
+    for (const src of timelineImages(item({ ...waiting, variants }))) {
+      expect(src).toContain('/library/files/21/plate-thumbnail/3');
+    }
+  });
 });

@@ -227,6 +227,9 @@ class QueueVariantSummary(BaseModel):
     filament_overrides: list[dict] | None = None
     # The plate this candidate prints, so the card can name it (#3846).
     plate_id: int | None = None
+    # The job holds no file of its own until it is dispatched, so its picture
+    # has to come from a candidate.
+    library_file_thumbnail: str | None = None
 
 
 class ColorSubstitution(BaseModel):
